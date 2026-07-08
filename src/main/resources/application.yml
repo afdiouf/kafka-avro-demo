@@ -1,0 +1,34 @@
+##############################################################################
+# application.yml
+#
+# Toutes les proprietes Kafka standard (bootstrap-servers, group-id...) sont
+# lues par Spring Boot via le prefixe "spring.kafka.*". La propriete
+# "schema.registry.url", elle, N'EST PAS une propriete Kafka standard : elle
+# est specifique au serializer/deserializer Confluent. On la place donc
+# sous "spring.kafka.properties.*", qui est un espace libre transmis tel
+# quel a la configuration Kafka sous-jacente (voir KafkaProducerConfig /
+# KafkaConsumerConfig qui la relisent avec @Value).
+##############################################################################
+
+server:
+  port: 8090
+
+spring:
+  application:
+    name: kafka-avro-demo
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: user-events-group
+    properties:
+      schema:
+        registry:
+          url: http://localhost:8081
+
+logging:
+  level:
+    root: INFO
+    com.example.kafkaavrodemo: DEBUG
+    org.apache.kafka: WARN
+    io.confluent: INFO

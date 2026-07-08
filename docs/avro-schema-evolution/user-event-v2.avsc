@@ -1,0 +1,17 @@
+{
+  "namespace": "com.example.kafkaavrodemo.avro",
+  "type": "record",
+  "name": "UserEvent",
+  "doc": "VERSION 2 - identique a la v1, avec AJOUT du champ 'phoneNumber' en fin de liste, type union ['null','string'] et default=null. C'est la version reellement utilisee dans src/main/avro/user-event.avsc de ce projet.",
+  "fields": [
+    { "name": "eventId", "type": "string" },
+    { "name": "userId", "type": "string" },
+    {
+      "name": "eventType",
+      "type": { "type": "enum", "name": "EventType", "symbols": ["CREATED", "UPDATED", "DELETED"] }
+    },
+    { "name": "email", "type": "string" },
+    { "name": "timestamp", "type": { "type": "long", "logicalType": "timestamp-millis" } },
+    { "name": "phoneNumber", "type": ["null", "string"], "default": null }
+  ]
+}

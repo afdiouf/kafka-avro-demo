@@ -1,0 +1,90 @@
+##############################################################################
+# docker-compose.yml
+#
+# Cet environnement local permet de faire tourner tout ce dont on a besoin
+# pour tester Kafka + Avro sans rien installer sur la machine :
+#   - Zookeeper      : coordination du cluster Kafka (obligatoire pour cette
+#                      version de Kafka, encore utilisée dans beaucoup de
+#                      tutoriels/production ; Kafka peut aussi tourner en mode
+#                      KRaft sans Zookeeper, mais on reste simple ici)
+#   - Kafka broker   : le serveur Kafka lui-même
+#   - Schema Registry: le service Confluent qui stocke et versionne les
+#                      schémas Avro utilisés par les producers/consumers.
+#                      C'est LE composant central pour comprendre Avro+Kafka.
+#   - Kafka UI       : une interface web pour visualiser les topics, messages
+#                      et schémas (facultatif mais très pratique pour debug)
+#
+# Lancer l'environnement :
+#   docker-compose up -d
+#
+# Arrêter et nettoyer :
+#   docker-compose down -v
+##############################################################################
+
+version: "3.8"
+
+services:
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    hostname: zookeeper
+    container_name: zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    hostname: kafka
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      # Port exposé à l'hôte (utilisé par l'application Spring Boot qui
+      # tourne sur la machine, hors docker)
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      # Deux listeners : un pour la communication interne entre containers
+      # (kafka:29092) et un pour l'extérieur (localhost:9092)
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.6.1
+    hostname: schema-registry
+    container_name: schema-registry
+    depends_on:
+      - kafka
+    ports:
+      # Port utilisé par l'application Spring Boot pour dialoguer avec la
+      # Schema Registry (enregistrement / récupération des schémas Avro)
+      - "8081:8081"
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:29092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+      # Mode de compatibilité par défaut pour tous les nouveaux subjects.
+      # BACKWARD = un nouveau schéma peut lire les données écrites avec
+      # l'ancien schéma (cas le plus courant : ajout de champ avec valeur
+      # par défaut). On l'explique en détail dans le README.
+      SCHEMA_REGISTRY_SCHEMA_COMPATIBILITY_LEVEL: BACKWARD
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    depends_on:
+      - kafka
+      - schema-registry
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081

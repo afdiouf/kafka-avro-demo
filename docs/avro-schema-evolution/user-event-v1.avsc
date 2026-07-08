@@ -1,0 +1,16 @@
+{
+  "namespace": "com.example.kafkaavrodemo.avro",
+  "type": "record",
+  "name": "UserEvent",
+  "doc": "VERSION 1 - schema initial, AVANT ajout du champ phoneNumber. Conserve ici uniquement a titre de comparaison avec user-event-v2.avsc. Ne fait pas partie de la compilation du projet (dossier docs/, pas src/main/avro).",
+  "fields": [
+    { "name": "eventId", "type": "string" },
+    { "name": "userId", "type": "string" },
+    {
+      "name": "eventType",
+      "type": { "type": "enum", "name": "EventType", "symbols": ["CREATED", "UPDATED", "DELETED"] }
+    },
+    { "name": "email", "type": "string" },
+    { "name": "timestamp", "type": { "type": "long", "logicalType": "timestamp-millis" } }
+  ]
+}

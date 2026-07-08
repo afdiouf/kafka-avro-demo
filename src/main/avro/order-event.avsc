@@ -1,0 +1,54 @@
+{
+  "namespace": "com.example.kafkaavrodemo.avro",
+  "type": "record",
+  "name": "OrderEvent",
+  "doc": "Deuxieme exemple de schema, volontairement plus riche que UserEvent, pour illustrer d'autres types Avro : record imbrique, tableau (array) et dictionnaire (map). Ce schema n'est pas branche a un producer/consumer dans ce projet, il sert de support pedagogique complementaire (les classes Java sont generees, vous pouvez les utiliser comme base pour votre propre producer/consumer).",
+  "fields": [
+    { "name": "orderId", "type": "string", "doc": "Identifiant unique de la commande." },
+    { "name": "userId", "type": "string", "doc": "Utilisateur ayant passe la commande." },
+    {
+      "name": "items",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "OrderItem",
+          "doc": "Une ligne de commande.",
+          "fields": [
+            { "name": "productId", "type": "string", "doc": "Identifiant du produit." },
+            { "name": "quantity", "type": "int", "doc": "Quantite commandee." },
+            { "name": "unitPrice", "type": "double", "doc": "Prix unitaire au moment de la commande." }
+          ]
+        }
+      },
+      "doc": "Liste des articles de la commande. Illustre le type Avro 'array'."
+    },
+    { "name": "totalAmount", "type": "double", "doc": "Montant total de la commande." },
+    {
+      "name": "shippingAddress",
+      "type": {
+        "type": "record",
+        "name": "Address",
+        "doc": "Adresse de livraison, exemple de record IMBRIQUE dans un autre record.",
+        "fields": [
+          { "name": "street", "type": "string" },
+          { "name": "city", "type": "string" },
+          { "name": "zipCode", "type": "string" },
+          { "name": "country", "type": "string", "default": "FR" }
+        ]
+      },
+      "doc": "Adresse de livraison associee a la commande."
+    },
+    {
+      "name": "metadata",
+      "type": { "type": "map", "values": "string" },
+      "default": {},
+      "doc": "Metadonnees libres cle/valeur (ex: canal de vente, code promo...). Illustre le type Avro 'map', toujours a valeurs typees (ici des string)."
+    },
+    {
+      "name": "createdAt",
+      "type": { "type": "long", "logicalType": "timestamp-millis" },
+      "doc": "Date de creation de la commande."
+    }
+  ]
+}

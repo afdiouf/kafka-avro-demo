@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    pom.xml
+    =========================================================================
+    Points clés à comprendre pour Avro + Kafka avec Maven :
+
+    1. Le plugin "avro-maven-plugin" (org.apache.avro) génère automatiquement
+       des classes Java (POJO) à partir des fichiers .avsc situés dans
+       src/main/avro. Ces classes générées se retrouvent dans
+       target/generated-sources/avro et implémentent SpecificRecord.
+       => On n'écrit JAMAIS ces POJO à la main, c'est le plugin qui s'en charge
+          à chaque "mvn compile" / "mvn generate-sources".
+
+    2. Le "kafka-avro-serializer" est fourni par Confluent (pas Apache), il
+       permet à KafkaProducer/KafkaConsumer de sérialiser/désérialiser des
+       objets Avro en interrogeant automatiquement la Schema Registry.
+       => D'où l'ajout du repository Confluent ci-dessous, ce paquet n'étant
+          pas sur Maven Central.
+
+    3. spring-kafka fournit l'intégration Spring (KafkaTemplate,
+       @KafkaListener, auto-configuration via application.yml).
+    =========================================================================
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.3.2</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.example</groupId>
+    <artifactId>kafka-avro-demo</artifactId>
+    <version>1.0.0</version>
+    <name>kafka-avro-demo</name>
+    <description>Projet pédagogique : Kafka + Avro + Schema Registry avec Spring Boot</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <avro.version>1.11.3</avro.version>
+        <!-- Version du client Confluent, compatible avec Kafka 3.x -->
+        <confluent.version>7.6.1</confluent.version>
+    </properties>
+
+    <dependencies>
+
+        <!-- Spring Boot Web : simplement pour exposer un contrôleur REST
+             permettant de déclencher l'envoi de messages facilement (POST /events) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- Validation Bean (@NotBlank, @Email, @Valid...) utilisee dans
+             le DTO CreateUserEventRequest / UserEventController -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!-- Intégration Spring <-> Kafka : KafkaTemplate, @KafkaListener,
+             gestion des ContainerFactory, etc. -->
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
+        </dependency>
+
+        <!-- Bibliothèque Apache Avro : fournit les classes de base
+             (SpecificRecord, Schema, etc.) utilisées par le code généré -->
+        <dependency>
+            <groupId>org.apache.avro</groupId>
+            <artifactId>avro</artifactId>
+            <version>${avro.version}</version>
+        </dependency>
+
+        <!-- Sérialiseur/Désérialiseur Avro <-> Schema Registry fourni par
+             Confluent. C'est ce composant qui, à l'envoi, encode l'objet en
+             binaire Avro + enregistre/valide le schéma auprès de la Schema
+             Registry, et qui, à la réception, va chercher le bon schéma pour
+             décoder les bytes reçus. -->
+        <dependency>
+            <groupId>io.confluent</groupId>
+            <artifactId>kafka-avro-serializer</artifactId>
+            <version>${confluent.version}</version>
+        </dependency>
+
+        <!-- Tests -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+    </dependencies>
+
+    <!-- Le artefact "kafka-avro-serializer" (et ses dépendances Confluent)
+         ne sont PAS publiés sur Maven Central : il faut donc déclarer le
+         repository Confluent explicitement. -->
+    <repositories>
+        <repository>
+            <id>confluent</id>
+            <url>https://packages.confluent.io/maven/</url>
+        </repository>
+    </repositories>
+
+    <build>
+        <plugins>
+
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+
+           <plugin>
+               <groupId>org.apache.maven.plugins</groupId>
+               <artifactId>maven-compiler-plugin</artifactId>
+               <version>3.12.1</version>
+               <configuration>
+                   <source>21</source>
+                   <target>21</target>
+               </configuration>
+           </plugin>
+
+           <!-- Plugin qui génère les classes Java à partir des schémas Avro
+                (fichiers .avsc) présents dans src/main/avro.
+                Exécuté automatiquement lors de la phase "generate-sources". -->
+            <plugin>
+                <groupId>org.apache.avro</groupId>
+                <artifactId>avro-maven-plugin</artifactId>
+                <version>${avro.version}</version>
+                <executions>
+                    <execution>
+                        <id>generate-avro-sources</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>schema</goal>
+                        </goals>
+                        <configuration>
+                            <!-- Dossier contenant les .avsc à compiler -->
+                            <sourceDirectory>${project.basedir}/src/main/avro</sourceDirectory>
+                            <!-- Dossier de sortie des POJO générés -->
+                            <outputDirectory>${project.basedir}/target/generated-sources/avro</outputDirectory>
+                            <!-- Génère des classes "String" plutôt que le
+                                 CharSequence/Utf8 natif d'Avro : plus simple
+                                 à manipuler côté Java -->
+                            <stringType>String</stringType>
+                            <!-- Ajoute des getters "builder" fluent (UserEvent.newBuilder()...) -->
+                            <fieldVisibility>PRIVATE</fieldVisibility>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+        </plugins>
+    </build>
+
+</project>

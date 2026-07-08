@@ -1,0 +1,47 @@
+{
+  "namespace": "com.example.kafkaavrodemo.avro",
+  "type": "record",
+  "name": "UserEvent",
+  "doc": "Evenement metier representant une action sur un utilisateur (creation, mise a jour, suppression). C'est ce schema qui definit le CONTRAT entre le producer et le consumer : tant que le contrat evolue de facon compatible (voir README), producers et consumers peuvent etre deployes independamment sans se casser mutuellement.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "Identifiant unique de l'evenement (UUID), utile pour la tracabilite et l'idempotence cote consumer."
+    },
+    {
+      "name": "userId",
+      "type": "string",
+      "doc": "Identifiant de l'utilisateur concerne par l'evenement."
+    },
+    {
+      "name": "eventType",
+      "type": {
+        "type": "enum",
+        "name": "EventType",
+        "symbols": ["CREATED", "UPDATED", "DELETED"],
+        "doc": "Type d'action effectuee sur l'utilisateur."
+      },
+      "doc": "Nature de l'evenement : CREATED, UPDATED ou DELETED."
+    },
+    {
+      "name": "email",
+      "type": "string",
+      "doc": "Adresse email de l'utilisateur au moment de l'evenement."
+    },
+    {
+      "name": "timestamp",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Horodatage de l'evenement, en millisecondes depuis epoch (1970-01-01). Le 'logicalType' dit a Avro de mapper ce long vers un java.time.Instant cote Java."
+    },
+    {
+      "name": "phoneNumber",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Numero de telephone de l'utilisateur. CHAMP AJOUTE EN V2 : type union ['null','string'] avec default=null. C'est la recette standard pour ajouter un champ de facon retro-compatible (voir docs/avro-schema-evolution)."
+    }
+  ]
+}
